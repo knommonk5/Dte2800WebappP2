@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Bruktborsen.Api/Bruktborsen.Api.csproj" />
+  <Project Path="Bruktborsen.Contracts/Bruktborsen.Contracts.csproj" />
+  <Project Path="Bruktborsen.Tests/Bruktborsen.Tests.csproj" />
+  <Project Path="Bruktborsen.Web.Client/Bruktborsen.Web.Client.csproj" />
+  <Project Path="Bruktborsen.Web/Bruktborsen.Web.csproj" />
+</Solution>

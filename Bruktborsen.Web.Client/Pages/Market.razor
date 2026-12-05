@@ -1,0 +1,26 @@
+@page "/markedsinnsikt"
+@rendermode InteractiveWebAssembly
+@inject IMarketClient MarketClient
+<PageTitle>Markedsinnsikt – Bruktbørsen</PageTitle>
+<p class="eyebrow">Markedsinnsikt</p><h1>Et blikk på bruktmarkedet.</h1>
+@if (error is not null) { <p class="form-error" role="alert">@error</p><button class="primary" @onclick="LoadAsync">Prøv igjen</button> }
+else if (Overview is null) { <p>Laster markedsoversikten …</p> }
+else {
+<div class="metric-grid"><article class="panel"><span>Aktive annonser</span><strong>@Overview.ActiveListings</strong></article><article class="panel"><span>Solgte varer</span><strong>@Overview.SoldListings</strong></article><article class="panel"><span>Gjennomsnittlig salgspris</span><strong>@(Overview.AverageSoldPrice is decimal price ? price.ToString("N0") + " kr" : "For lite grunnlag")</strong></article></div>
+<label class="filter-label">Kategori <select @bind="selected"><option value="0">Alle kategorier</option>@foreach (var category in Overview.Categories) { <option value="@category.CategoryId">@category.CategoryName</option> }</select></label>
+<div class="panel"><h2>Salg per kategori</h2>@foreach (var c in Overview.Categories.Where(c => selected == 0 || c.CategoryId == selected)) { <div class="stat-row"><span>@c.CategoryName</span><meter min="0" max="@Math.Max(1, Overview.Categories.Max(x => x.SoldListings))" value="@c.SoldListings">@c.SoldListings</meter><strong>@c.SoldListings solgt</strong></div> }<p class="muted">Tallene gjelder registrerte annonser og salg i hele datagrunnlaget.</p></div>
+<AuthorizeView><Authorized><p>Du kan også følge dine egne annonser på <a href="/min-side">Min side</a>.</p></Authorized><NotAuthorized><p><a href="/logg-inn?returnUrl=/markedsinnsikt" data-enhance-nav="false">Logg inn</a> for å bruke Min side.</p></NotAuthorized></AuthorizeView>
+}
+@code {
+    [PersistentState] public MarketOverviewDto? Overview { get; set; }
+    private int selected;
+    private string? error;
+    protected override async Task OnInitializedAsync() { if (Overview is null) await LoadAsync(); }
+    private async Task LoadAsync()
+    {
+        error = null;
+        try { Overview = await MarketClient.GetOverviewAsync(); }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        { error = "Markedsoversikten kunne ikke hentes. Prøv igjen senere."; }
+    }
+}

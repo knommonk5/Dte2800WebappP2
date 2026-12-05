@@ -1,0 +1,30 @@
+@page "/min-side"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject AuthenticationStateProvider Authentication
+@inject ApiGateway Api
+<PageTitle>Min side – Bruktbørsen</PageTitle>
+<h1>Min side</h1>
+@if (error is not null) { <p class="form-error" role="alert">@error</p><a href="/logg-inn?returnUrl=/min-side" data-enhance-nav="false">Logg inn på nytt</a> }
+else if (Profile is null) { <p>Laster oversikten …</p> }
+else {
+<section class="panel"><h2>Hei, @Profile.FullName</h2><p>@Profile.Email</p><p>Rolle: @string.Join(", ", Profile.Roles)</p><button class="secondary" @onclick="ReloadAsync" disabled="@busy">@(busy ? "Oppdaterer …" : "Oppdater oversikten")</button></section>
+<h2 id="mine-annonser">Mine annonser</h2>
+@if (Listings is { Count: > 0 }) { <div class="own-list">@foreach (var item in Listings) { <article class="panel"><h3>@item.Title</h3><p>@item.Price.ToString("N0") kr · @Status(item.Status)</p></article> }</div> }
+else { <p>Du har ingen annonser ennå.</p> }
+}
+@code {
+    [PersistentState] public UserDto? Profile { get; set; }
+    [PersistentState] public List<ListingDto>? Listings { get; set; }
+    private string? error;
+    private bool busy;
+    protected override async Task OnInitializedAsync() { if (Profile is null || Listings is null) await LoadAsync(); }
+    private async Task LoadAsync()
+    {
+        error = null;
+        try { var user = (await Authentication.GetAuthenticationStateAsync()).User; Profile = await Api.GetAsync<UserDto>("api/auth/me", user); Listings = await Api.GetAsync<List<ListingDto>>("api/listings/my", user); }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+    private async Task ReloadAsync() { busy = true; try { await LoadAsync(); } finally { busy = false; } }
+    private static string Status(ListingStatus status) => status switch { ListingStatus.Active => "Aktiv", ListingStatus.Sold => "Solgt", _ => "Fjernet" };
+}

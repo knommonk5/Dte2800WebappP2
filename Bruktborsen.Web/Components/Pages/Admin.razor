@@ -1,0 +1,10 @@
+@page "/administrasjon"
+@attribute [Authorize(Roles = "Admin")]
+@inject ApiGateway Api
+<PageTitle>Administrasjon – Bruktbørsen</PageTitle><h1>Administrasjon</h1><h2>Kategorier</h2>
+@if (error is not null) { <p class="form-error" role="alert">@error</p> }
+else if (categories is not null) { <div class="panel">@foreach (var category in categories) { <p>@category.Name</p> }</div> }
+@code {
+    private List<CategoryDto>? categories; private string? error;
+    protected override async Task OnInitializedAsync() { try { categories = await Api.GetAsync<List<CategoryDto>>("api/categories"); } catch (ApiException ex) { error = ex.Message; } }
+}

@@ -1,0 +1,14 @@
+@page "/logg-inn"
+<PageTitle>Logg inn – Bruktbørsen</PageTitle>
+<section class="auth-panel panel"><h1>Velkommen tilbake.</h1><p>Logg inn for å selge, gi bud og lagre favoritter.</p>
+@if (Registered) { <p class="success" role="status">Kontoen er opprettet. Du kan nå logge inn.</p> }
+@if (!string.IsNullOrWhiteSpace(Error)) { <p class="form-error" role="alert">@Error</p> }
+<form method="post" action="/konto/logg-inn" data-enhance="false" class="form-grid"><AntiforgeryToken /><input type="hidden" name="returnUrl" value="@ReturnUrl" />
+<label>E-post<input type="email" name="email" required autocomplete="username" maxlength="256" /></label>
+<label>Passord<input type="password" name="password" required autocomplete="current-password" /></label>
+<button class="primary" type="submit">Logg inn</button></form><p>Ny her? <a href="/registrer" data-enhance-nav="false">Opprett konto</a></p></section>
+@code {
+    [SupplyParameterFromQuery(Name = "error")] public string? Error { get; set; }
+    [SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery(Name = "registered")] public bool Registered { get; set; }
+}

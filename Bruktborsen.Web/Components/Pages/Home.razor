@@ -1,0 +1,25 @@
+@page "/"
+@inject ApiGateway Api
+<PageTitle>Bruktbørsen</PageTitle>
+<section class="hero"><p class="eyebrow">Brukt, men langt fra ferdig</p><h1>Finn noe du vil ta vare på.</h1><p class="muted">Kjøp og selg brukt. Enkelt, oversiktlig og med litt mer prisinnsikt.</p>
+<form method="get" action="/" class="search"><label class="sr-only" for="search">Søk etter annonser</label><input id="search" name="search" value="@Search" placeholder="Hva leter du etter?" /><input type="hidden" name="category" value="@CategoryId" /><button class="primary">Søk</button></form></section>
+<nav class="categories" aria-label="Kategorier"><a class="chip @(CategoryId is null ? "selected" : "")" href="@CategoryUrl(null)">Alle</a>@foreach (var category in categories) { <a class="chip @(CategoryId == category.Id ? "selected" : "")" href="@CategoryUrl(category.Id)">@category.Name</a> }</nav>
+<div class="sectionheading"><h2>Nye funn</h2><span class="muted">@listings.Count annonser</span></div>
+@if (error is not null) { <p class="form-error" role="alert">@error</p> }
+else if (listings.Count == 0) { <p class="panel">Ingen treff. <a href="/">Nullstill søket</a></p> }
+else { <div class="cards">@foreach (var item in listings) { <article class="card"><div class="illustration">@if (!string.IsNullOrWhiteSpace(item.ImageUrl)) { <img src="@item.ImageUrl" alt="@item.Title" loading="lazy" /> } else { <span class="muted">Bilde mangler</span> }</div><div class="cardbody"><small>@item.CategoryName</small><p class="price">@item.Price.ToString("N0") kr</p><h3>@item.Title</h3><span class="badge">@Assessment(item.PriceAssessment)</span></div></article> }</div> }
+@code {
+    [SupplyParameterFromQuery(Name = "search")] public string? Search { get; set; }
+    [SupplyParameterFromQuery(Name = "category")] public int? CategoryId { get; set; }
+    private List<CategoryDto> categories = [];
+    private List<ListingDto> listings = [];
+    private string? error;
+    protected override async Task OnParametersSetAsync()
+    {
+        error = null;
+        try { categories = await Api.GetAsync<List<CategoryDto>>("api/categories"); listings = await Api.GetAsync<List<ListingDto>>($"api/listings?search={Uri.EscapeDataString(Search ?? "")}" + (CategoryId is int id ? $"&categoryId={id}" : "")); }
+        catch (ApiException ex) { error = ex.Message; listings = []; }
+    }
+    private string CategoryUrl(int? id) => $"/?search={Uri.EscapeDataString(Search ?? "")}" + (id is int value ? $"&category={value}" : "");
+    private static string Assessment(string value) => value switch { "High" => "Høy pris", "Low" => "Lav pris", "Normal" => "Normal pris", _ => "For lite grunnlag" };
+}

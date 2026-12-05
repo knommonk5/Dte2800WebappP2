@@ -1,0 +1,10 @@
+@page "/registrer"
+<PageTitle>Opprett konto – Bruktbørsen</PageTitle>
+<section class="auth-panel panel"><h1>Bli med på Bruktbørsen.</h1>
+@if (!string.IsNullOrWhiteSpace(Error)) { <p class="form-error" role="alert">@Error</p> }
+<form method="post" action="/konto/registrer" data-enhance="false" class="form-grid"><AntiforgeryToken />
+<label>Fullt navn<input name="fullName" required maxlength="150" autocomplete="name" /></label>
+<label>E-post<input name="email" type="email" required maxlength="256" autocomplete="email" /></label>
+<label>Passord<input name="password" type="password" required minlength="6" autocomplete="new-password" /><small>Minst seks tegn, stor og liten bokstav, tall og spesialtegn.</small></label>
+<label>Gjenta passord<input name="confirmPassword" type="password" required autocomplete="new-password" /></label><button class="primary">Opprett konto</button></form><p>Har du konto? <a href="/logg-inn" data-enhance-nav="false">Logg inn</a></p></section>
+@code { [SupplyParameterFromQuery(Name = "error")] public string? Error { get; set; } }

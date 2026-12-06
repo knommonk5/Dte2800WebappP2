@@ -1,0 +1,59 @@
+@inject AuthenticationStateProvider Authentication
+@inject MarketplaceService Marketplace
+<section class="bid-panel">
+<h2>@(IsOwner == true ? "Dette er din annonse" : "Interessert i varen?")</h2>
+@if (SignedIn == false) { <p><a href="@LoginUrl" data-enhance-nav="false">Logg inn for å gi bud</a></p> }
+else if (IsOwner == true) { <p><a href="/mine-bud?vis=mottatte">Se mottatte bud</a></p> }
+else if (Status != ListingStatus.Active) { <p>Varen er solgt og tar ikke imot flere bud.</p> }
+else if (loadError is not null) { <p class="form-error" role="alert">@loadError</p><button class="secondary" @onclick="LoadPendingAsync">Prøv igjen</button> }
+else if (Pending is not null) {
+<p class="form-success" role="status">@(sent ? "Budet er sendt." : "Du har et ventende bud.") Beløp: @ListingPresentation.OfferMoney(Pending.Amount).</p><a href="/mine-bud">Se eller trekk budet under Mine bud →</a>
+}
+else if (SignedIn == true && IsOwner == false && Loaded) {
+<EditForm Model="model" OnValidSubmit="SubmitAsync" FormName="place-offer"><DataAnnotationsValidator />
+<label for="@fieldId">Ditt bud i kroner</label><div class="bid-controls"><InputPrice id="@fieldId" @bind-Value="model.Amount" disabled="@busy" /><button class="primary" type="submit" disabled="@busy">@(busy ? "Sender …" : "Gi bud")</button></div><ValidationMessage For="() => model.Amount" />
+<p class="field-help">Budet må være minst @ListingPresentation.OfferMoney(Price * .5m). Du kan ha ett ventende bud per annonse.</p>
+@if (error is not null) { <p class="form-error" role="alert">@error</p> }
+</EditForm>
+}
+else { <p>Laster budfeltet …</p> }
+</section>
+@code {
+    [Parameter] public int ListingId { get; set; }
+    [Parameter] public string SellerId { get; set; } = "";
+    [Parameter] public int Price { get; set; }
+    [Parameter] public ListingStatus Status { get; set; }
+    [PersistentState] public bool? SignedIn { get; set; }
+    [PersistentState] public bool? IsOwner { get; set; }
+    [PersistentState] public bool Loaded { get; set; }
+    [PersistentState] public OfferDto? Pending { get; set; }
+    private readonly BidModel model = new();
+    private readonly string fieldId = "bid-" + Guid.NewGuid().ToString("N");
+    private string? error, loadError;
+    private bool busy, sent;
+    private string LoginUrl => $"/logg-inn?returnUrl={Uri.EscapeDataString($"/annonser/{ListingId}")}";
+    protected override async Task OnInitializedAsync()
+    {
+        if (SignedIn is null)
+        {
+            var user = (await Authentication.GetAuthenticationStateAsync()).User;
+            SignedIn = user.Identity?.IsAuthenticated == true;
+            IsOwner = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value == SellerId;
+        }
+        if (SignedIn == true && IsOwner == false && Status == ListingStatus.Active && !Loaded) await LoadPendingAsync();
+    }
+    private async Task LoadPendingAsync()
+    {
+        loadError = null;
+        try { Pending = (await Marketplace.MyOffersAsync()).FirstOrDefault(x => x.ListingId == ListingId && x.Status == OfferStatus.Pending); Loaded = true; }
+        catch (ApiException ex) { loadError = ex.Message; }
+    }
+    private async Task SubmitAsync()
+    {
+        if (busy) return;
+        busy = true; error = null;
+        try { Pending = await Marketplace.PlaceAsync(ListingId, model.Amount); sent = true; }
+        catch (ApiException ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+}

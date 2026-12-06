@@ -38,6 +38,8 @@ builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ApiSessions>();
 builder.Services.AddScoped<ApiGateway>();
 builder.Services.AddScoped<CatalogService>();
+builder.Services.AddScoped<MarketplaceService>();
+builder.Services.AddScoped<FavoriteState>();
 builder.Services.AddScoped<IListingEditorClient, ListingEditorService>();
 builder.Services.AddScoped<IMarketClient, MarketClient>();
 builder.Services.AddOptions<ApiOptions>().Bind(builder.Configuration.GetSection(ApiOptions.SectionName))

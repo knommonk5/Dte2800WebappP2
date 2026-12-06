@@ -2,7 +2,7 @@
     <button type="button" class="image-link" data-preview-open="@PreviewId" aria-haspopup="dialog" aria-controls="@PreviewId" aria-label="@($"Forhåndsvis {Item.Title}")">
         <ListingImage CategoryName="@Item.CategoryName" /><span class="preview-label"><span aria-hidden="true">⌕</span> Forhåndsvis</span>
     </button>
-    <button type="button" class="card-heart" disabled aria-label="Lagre favoritt – ikke aktivert ennå" title="Favoritter er ikke aktivert ennå">♡</button>
+    <FavoriteButton @rendermode="InteractiveServer" ListingId="Item.Id" Compact="true" ReturnUrl="@ReturnUrl" />
     <div class="listing-card-body"><p class="listing-meta">@Item.CategoryName · @ListingPresentation.ConditionName(Item.Condition)</p><p class="listing-price">@ListingPresentation.Money(Item.Price)</p><h3><a href="@DetailUrl">@Item.Title</a></h3><PriceBadge Value="@Item.PriceAssessment" /></div>
     <dialog id="@PreviewId" class="listing-preview" aria-labelledby="@(PreviewId + "-title")">
         <button type="button" class="dialog-close" data-preview-close aria-label="Lukk forhåndsvisning" autofocus>×</button>

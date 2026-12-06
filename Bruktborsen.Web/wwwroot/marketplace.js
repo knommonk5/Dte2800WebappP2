@@ -26,3 +26,15 @@ window.bbDialogs = {
 document.addEventListener('cancel', event => {
     if (event.target.matches('dialog.delete-dialog') && event.target.dataset.busy === 'true') event.preventDefault();
 }, true);
+
+window.bbDialogs.bind = (dialog, reference) => {
+    window.bbDialogs.unbind(dialog);
+    dialog.bbCancel = event => {
+        event.preventDefault();
+        if (dialog.dataset.busy !== 'true') reference.invokeMethodAsync('DialogCancelled').catch(() => {});
+    };
+    dialog.addEventListener('cancel', dialog.bbCancel);
+};
+window.bbDialogs.unbind = dialog => {
+    if (dialog?.bbCancel) { dialog.removeEventListener('cancel', dialog.bbCancel); delete dialog.bbCancel; }
+};

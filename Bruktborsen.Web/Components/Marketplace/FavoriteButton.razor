@@ -1,0 +1,46 @@
+@implements IDisposable
+@inject AuthenticationStateProvider Authentication
+@inject FavoriteState Favorites
+@if (SignedIn == false) {
+<a class="@ButtonClass" href="@LoginUrl" data-enhance-nav="false" aria-label="Logg inn for å lagre favoritt" title="Logg inn for å lagre favoritt"><span aria-hidden="true">♡</span>@if (!Compact) { <span>Logg inn for å lagre</span> }</a>
+}
+else {
+<button type="button" class="@ButtonClass @(Saved == true ? "is-favorite" : "")" disabled="@(busy || Saved is null)" @onclick="ToggleAsync" aria-pressed="@(Saved == true ? "true" : "false")" aria-label="@(Saved == true ? "Fjern favoritt" : "Lagre favoritt")" title="@(Saved == true ? "Fjern favoritt" : "Lagre favoritt")"><span aria-hidden="true">@(Saved == true ? "♥" : "♡")</span>@if (!Compact) { <span>@(busy ? "Lagrer …" : Saved == true ? "Lagret som favoritt" : "Lagre favoritt")</span> }</button>
+}
+@if (error is not null) { <span class="favorite-feedback" role="alert">@error</span> }
+<span class="sr-only" role="status">@notice</span>
+@code {
+    [Parameter] public int ListingId { get; set; }
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public string ReturnUrl { get; set; } = "/";
+    [PersistentState] public bool? SignedIn { get; set; }
+    [PersistentState] public bool? Saved { get; set; }
+    private bool busy;
+    private string? error, notice;
+    private string ButtonClass => Compact ? "card-heart" : "favorite-button";
+    private string LoginUrl => "/logg-inn?returnUrl=" + Uri.EscapeDataString(SafeLoginReturn());
+    private string SafeLoginReturn() => ReturnUrl.StartsWith('/') && !ReturnUrl.StartsWith("//") && !ReturnUrl.Contains('\\') && !ReturnUrl.Any(char.IsControl) ? ReturnUrl : "/";
+    protected override async Task OnInitializedAsync()
+    {
+        Favorites.Changed += FavoriteChanged;
+        SignedIn ??= (await Authentication.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true;
+        if (SignedIn == true && Saved is null)
+        {
+            try { Saved = await Favorites.ContainsAsync(ListingId); }
+            catch (ApiException ex) { error = ex.Message; Saved = false; }
+        }
+    }
+    private async Task ToggleAsync()
+    {
+        if (busy) return;
+        busy = true; error = null;
+        try { Saved = await Favorites.ToggleAsync(ListingId); notice = Saved == true ? "Favoritten er lagret." : "Favoritten er fjernet."; }
+        catch (ApiException ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+    private void FavoriteChanged(int id, bool saved)
+    {
+        if (id == ListingId) _ = InvokeAsync(() => { Saved = saved; StateHasChanged(); });
+    }
+    public void Dispose() => Favorites.Changed -= FavoriteChanged;
+}

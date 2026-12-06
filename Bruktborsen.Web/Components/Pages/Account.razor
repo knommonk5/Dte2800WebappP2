@@ -10,7 +10,7 @@
 @if (error is not null) { <p class="form-error" role="alert">@error</p><a href="/logg-inn?returnUrl=/min-side" data-enhance-nav="false">Logg inn på nytt</a> }
 else if (Profile is null) { <p>Laster oversikten …</p> }
 else {
-<section class="panel"><h2>Hei, @Profile.FullName</h2><p>@Profile.Email</p><p>Rolle: @string.Join(", ", Profile.Roles)</p><button class="secondary" @onclick="ReloadAsync" disabled="@busy">@(busy ? "Oppdaterer …" : "Oppdater oversikten")</button></section>
+<section class="panel"><h2>Hei, @Profile.FullName</h2><p>@Profile.Email</p><p><a href="/mine-bud">Mine bud</a> · <a href="/mine-bud?vis=mottatte">Mottatte bud</a> · <a href="/favoritter">Favoritter</a></p><button class="secondary" @onclick="ReloadAsync" disabled="@busy">@(busy ? "Oppdaterer …" : "Oppdater oversikten")</button></section>
 <div class="own-heading"><h2 id="mine-annonser">Mine annonser</h2><a class="primary link-button" href="/annonser/ny">+ Ny annonse</a></div>
 @if (notice is not null) { <p class="form-success" role="status">@notice</p> }
 @if (pendingDelete is not null) {
@@ -21,7 +21,7 @@ else {
 </dialog>
 }
 @if (Listings is { Count: > 0 }) { <div class="own-list">@foreach (var item in Listings) { <article class="panel"><h3>@if (item.Status != ListingStatus.Removed) { <a href="@($"/annonser/{item.Id}")">@item.Title</a> } else { @item.Title }</h3><p>@item.Price.ToString("N0") kr · @Status(item.Status)</p>
-@if (item.Status == ListingStatus.Active) { <div class="editor-actions"><a class="secondary link-button" href="@($"/annonser/{item.Id}/rediger")">Rediger</a><button class="secondary" disabled="@deleting" @onclick="() => ConfirmDelete(item)">Fjern</button></div> }</article> }</div> }
+@if (item.Status == ListingStatus.Active) { <div class="editor-actions"><a class="secondary link-button" href="@($"/annonser/{item.Id}/rediger")">Rediger</a><button class="secondary" disabled="@deleting" @onclick="() => ConfirmDelete(item)">Fjern</button></div> }<p><a href="@($"/mine-bud?vis=mottatte&annonse={item.Id}")">Se bud (@item.OfferCount)</a></p></article> }</div> }
 else { <p>Du har ingen annonser ennå.</p> }
 }
 @code {

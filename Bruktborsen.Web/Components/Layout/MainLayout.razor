@@ -8,7 +8,7 @@
 @if (auth.User.IsInRole("Admin")) { <a href="/administrasjon">Administrasjon</a> }
 <a href="/logg-ut" data-enhance-nav="false">Logg ut</a></div></details>
 </Authorized><NotAuthorized><a class="primary link-button" href="/logg-inn" data-enhance-nav="false">Logg inn</a></NotAuthorized></AuthorizeView>
-<button class="primary new-listing-button" type="button" disabled title="Annonseoppretting er ikke aktivert ennå">+ Ny annonse</button></nav></header>
+<a class="primary link-button new-listing-button" href="/annonser/ny">+ Ny annonse</a></nav></header>
 <main class="container">@Body</main>
 <footer class="container"><span>Bruktbørsen · Gode ting fortjener en ny eier.</span></footer>
 <div id="blazor-error-ui" role="alert">Noe gikk galt. <a href="">Last siden på nytt</a></div>

@@ -1,0 +1,20 @@
+@typeparam TValue where TValue : struct
+@inherits Microsoft.AspNetCore.Components.Forms.InputBase<TValue>
+@using System.Globalization
+@using System.Diagnostics.CodeAnalysis
+<input @attributes="AdditionalAttributes" type="text" inputmode="@(typeof(TValue) == typeof(int) ? "numeric" : "decimal")" class="@CssClass" value="@CurrentValueAsString" @onchange="OnChange" />
+@code {
+    private void OnChange(ChangeEventArgs args) => CurrentValueAsString = args.Value?.ToString();
+    protected override string? FormatValueAsString(TValue value) => ((IFormattable)value).ToString(null, CultureInfo.InvariantCulture);
+    protected override bool TryParseValueFromString(string? value, out TValue result, [NotNullWhen(false)] out string? validationErrorMessage)
+    {
+        var text = value?.Trim().Replace(',', '.');
+        if (typeof(TValue) == typeof(int) && int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var integer))
+        { result = (TValue)(object)integer; validationErrorMessage = null; return true; }
+        if (typeof(TValue) == typeof(decimal) && decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount))
+        { result = (TValue)(object)amount; validationErrorMessage = null; return true; }
+        result = default;
+        validationErrorMessage = typeof(TValue) == typeof(int) ? "Skriv prisen som et heltall i kroner." : "Skriv et gyldig beløp i kroner.";
+        return false;
+    }
+}

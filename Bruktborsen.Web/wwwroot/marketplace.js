@@ -18,3 +18,11 @@
     document.addEventListener('DOMContentLoaded', checkImages);
     window.addEventListener('load', () => { checkImages(); if (window.Blazor) window.Blazor.addEventListener('enhancedload', checkImages); });
 })();
+
+window.bbDialogs = {
+    open(dialog) { if (dialog && !dialog.open) dialog.showModal(); },
+    close(dialog) { if (dialog?.open) dialog.close(); }
+};
+document.addEventListener('cancel', event => {
+    if (event.target.matches('dialog.delete-dialog') && event.target.dataset.busy === 'true') event.preventDefault();
+}, true);

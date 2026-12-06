@@ -1,0 +1,31 @@
+@if (PageCount > 1)
+{
+<nav class="pagination" aria-label="Sider i søkeresultatet">
+    @if (CurrentPage > 1) { <a href="@Filters.Url(CurrentPage - 1)" rel="prev">← Forrige</a> }
+    @foreach (var number in VisiblePages)
+    {
+        @if (number == 0) { <span class="page-gap" aria-hidden="true">…</span> }
+        else if (number == CurrentPage) { <span class="current-page" aria-current="page">@number</span> }
+        else { <a href="@Filters.Url(number)" aria-label="@($"Side {number}")">@number</a> }
+    }
+    @if (CurrentPage < PageCount) { <a href="@Filters.Url(CurrentPage + 1)" rel="next">Neste →</a> }
+</nav>
+}
+@code {
+    [Parameter] public int CurrentPage { get; set; }
+    [Parameter] public int PageCount { get; set; }
+    [Parameter, EditorRequired] public BrowseFilters Filters { get; set; } = default!;
+    private IEnumerable<int> VisiblePages
+    {
+        get
+        {
+            var previous = 0;
+            for (var i = 1; i <= PageCount; i++)
+            {
+                if (i != 1 && i != PageCount && Math.Abs(i - CurrentPage) > 1) continue;
+                if (previous > 0 && i - previous > 1) yield return 0;
+                yield return i; previous = i;
+            }
+        }
+    }
+}

@@ -1,0 +1,43 @@
+@page "/annonser/{Id:int}"
+@inject CatalogService Catalog
+<PageTitle>@(listing is null ? "Annonse – Bruktbørsen" : listing.Title + " – Bruktbørsen")</PageTitle>
+<a class="back-to-results" href="@BackUrl">← Tilbake til treff</a>
+@if (notFound) { <section class="empty-results"><h1>Annonsen finnes ikke.</h1><p>Den kan ha blitt fjernet, eller lenken kan være feil.</p><a href="/">Se andre annonser</a></section> }
+else if (error is not null) { <section class="panel" role="alert"><h1>Annonsen kunne ikke hentes</h1><p>@error</p><a href="@RetryUrl">Prøv igjen</a></section> }
+else if (listing is not null) {
+<nav class="breadcrumbs" aria-label="Brødsmulesti"><a href="/">Alle annonser</a><span aria-hidden="true">/</span><a href="@CategoryUrl">@listing.CategoryName</a></nav>
+<div class="listing-detail-grid"><div><ListingImage Url="@listing.ImageUrl" Title="@listing.Title" CssClass="detail-image" Eager="true" /><p class="image-caption">Bilde av @listing.Title</p>
+<section class="detail-section"><h2>Om varen</h2><p class="listing-description">@(string.IsNullOrWhiteSpace(listing.Description) ? "Selgeren har ikke lagt inn en beskrivelse." : listing.Description)</p><dl class="specifications"><div><dt>Tilstand</dt><dd>@ListingPresentation.ConditionName(listing.Condition)</dd></div><div><dt>Kategori</dt><dd>@listing.CategoryName</dd></div><div><dt>Publisert</dt><dd>@listing.CreatedDate.ToString("dd.MM.yyyy")</dd></div><div><dt>Annonse-ID</dt><dd>@listing.Id</dd></div></dl></section>
+<section class="detail-section"><h2>Prishistorikk</h2>
+@if (historyError) { <p class="muted">Prishistorikken kunne ikke hentes akkurat nå.</p> }
+else if (history.Count == 0) { <p class="muted">Ingen registrerte prisendringer.</p> }
+else { <div class="history-scroll"><table class="price-history"><thead><tr><th scope="col">Dato</th><th scope="col">Tidligere pris</th><th scope="col">Ny pris</th></tr></thead><tbody>@foreach (var change in history.OrderByDescending(c => c.ChangedDate)) { <tr><td>@change.ChangedDate.ToString("dd.MM.yyyy")</td><td>@ListingPresentation.Money(change.OldPrice)</td><td>@ListingPresentation.Money(change.NewPrice)</td></tr> }</tbody></table></div> }
+</section></div><aside class="listing-summary"><p class="eyebrow">@listing.CategoryName · @ListingPresentation.ConditionName(listing.Condition)</p><h1>@listing.Title</h1><p class="detail-price">@ListingPresentation.Money(listing.Price)</p>
+@if (listing.Status == ListingStatus.Sold) { <p class="sold-label">Denne varen er solgt.</p> }
+<button type="button" class="favorite-button" disabled><span aria-hidden="true">♡</span> Lagre favoritt</button>
+<section class="price-assessment"><h2>Hvordan ligger prisen an?</h2><PriceBadge Value="@listing.PriceAssessment" /><p>@ListingPresentation.AssessmentDescription(listing.PriceAssessment)</p><details><summary>Om prisvurderingen</summary><p>Vurderingen bruker historiske salgspriser i samme kategori og justerer for varens tilstand. Den tar ikke særskilt hensyn til merke, modell eller alder. Dette er veiledning, ikke en verdivurdering av akkurat denne varen.</p></details></section>
+<section class="bid-panel"><h2>Interessert i varen?</h2><label for="bid-amount">Ditt bud i kroner</label><div class="bid-controls"><input id="bid-amount" type="number" placeholder="Budbeløp" disabled /><button class="primary" type="button" disabled>Gi bud</button></div><p class="inactive-note">Bud og favoritter er ikke aktivert ennå.</p></section>
+<section class="seller-panel"><div class="seller-avatar" aria-hidden="true">@Initial</div><div><h2>Selges av</h2><p>@listing.SellerName</p></div></section></aside></div>
+}
+@code {
+    [Parameter] public int Id { get; set; }
+    [SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnUrl { get; set; }
+    private ListingDto? listing;
+    private List<PriceChangeDto> history = [];
+    private bool notFound, historyError;
+    private string? error;
+    private string BackUrl => BrowseFilters.SafeReturnUrl(ReturnUrl);
+    private string RetryUrl => ListingPresentation.DetailUrl(Id, BackUrl);
+    private string CategoryUrl => listing is null ? "/" : $"/?category={listing.CategoryId}";
+    private string Initial => string.IsNullOrWhiteSpace(listing?.SellerName) ? "?" : listing.SellerName.Trim()[..1].ToUpperInvariant();
+    protected override async Task OnParametersSetAsync()
+    {
+        listing = null; history = []; error = null; notFound = false; historyError = false;
+        if (Id <= 0) { notFound = true; return; }
+        try { listing = await Catalog.ListingAsync(Id); }
+        catch (ApiException ex) when (ex.StatusCode == 404) { notFound = true; return; }
+        catch (ApiException ex) { error = ex.Message; return; }
+        try { history = await Catalog.HistoryAsync(Id); }
+        catch (ApiException) { historyError = true; }
+    }
+}

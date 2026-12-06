@@ -1,25 +1,52 @@
 @page "/"
-@inject ApiGateway Api
+@page "/annonser"
+@inject CatalogService Catalog
 <PageTitle>Bruktbørsen</PageTitle>
 <section class="hero"><p class="eyebrow">Brukt, men langt fra ferdig</p><h1>Finn noe du vil ta vare på.</h1><p class="muted">Kjøp og selg brukt. Enkelt, oversiktlig og med litt mer prisinnsikt.</p>
-<form method="get" action="/" class="search"><label class="sr-only" for="search">Søk etter annonser</label><input id="search" name="search" value="@Search" placeholder="Hva leter du etter?" /><input type="hidden" name="category" value="@CategoryId" /><button class="primary">Søk</button></form></section>
-<nav class="categories" aria-label="Kategorier"><a class="chip @(CategoryId is null ? "selected" : "")" href="@CategoryUrl(null)">Alle</a>@foreach (var category in categories) { <a class="chip @(CategoryId == category.Id ? "selected" : "")" href="@CategoryUrl(category.Id)">@category.Name</a> }</nav>
-<div class="sectionheading"><h2>Nye funn</h2><span class="muted">@listings.Count annonser</span></div>
-@if (error is not null) { <p class="form-error" role="alert">@error</p> }
-else if (listings.Count == 0) { <p class="panel">Ingen treff. <a href="/">Nullstill søket</a></p> }
-else { <div class="cards">@foreach (var item in listings) { <article class="card"><div class="illustration">@if (!string.IsNullOrWhiteSpace(item.ImageUrl)) { <img src="@item.ImageUrl" alt="@item.Title" loading="lazy" /> } else { <span class="muted">Bilde mangler</span> }</div><div class="cardbody"><small>@item.CategoryName</small><p class="price">@item.Price.ToString("N0") kr</p><h3>@item.Title</h3><span class="badge">@Assessment(item.PriceAssessment)</span></div></article> }</div> }
+<form method="get" action="/" class="search"><label class="sr-only" for="search">Søk etter annonser</label><input id="search" name="search" value="@filters.Search" placeholder="@SearchPlaceholder" maxlength="200" />
+@if (filters.Category.HasValue) { <input type="hidden" name="category" value="@filters.Category" /> }
+@if (filters.MinPrice.HasValue) { <input type="hidden" name="minPrice" value="@filters.MinPrice" /> }
+@if (filters.MaxPrice.HasValue) { <input type="hidden" name="maxPrice" value="@filters.MaxPrice" /> }
+@if (filters.Condition.HasValue) { <input type="hidden" name="condition" value="@((int)filters.Condition.Value)" /> }
+<input type="hidden" name="sort" value="@filters.Sort" /><button class="primary">Søk</button></form></section>
+<nav class="categories" aria-label="Kategorier"><a class="chip @(filters.Category is null ? "selected" : "")" href="@filters.Url(1, changeCategory: true)">Alle</a>@foreach (var category in categories) { <a class="chip @(filters.Category == category.Id ? "selected" : "")" href="@filters.Url(1, category.Id, true)">@category.Name</a> }</nav>
+<div class="sectionheading"><div><h2>@Heading</h2>@if (error is null) { <p class="result-count">@ResultText</p> }</div></div>
+<ListingFilters Filters="filters" />
+@if (error is not null) { <section class="panel" role="alert"><h2>Vi kunne ikke vise annonsene</h2><p>@error</p><a href="/">Tilbake til alle annonser</a></section> }
+else if (listings.Count == 0) { <section class="empty-results"><h2>Ingen treff denne gangen.</h2><p>Prøv et annet søkeord eller fjern noen filtre.</p><a class="primary link-button" href="/">Vis alle annonser</a></section> }
+else {
+<div class="listing-grid">@foreach (var listing in listings.Skip((currentPage - 1) * BrowseFilters.PageSize).Take(BrowseFilters.PageSize)) { <ListingCard Item="listing" ReturnUrl="@filters.Url(currentPage)" /> }</div>
+<Pagination CurrentPage="currentPage" PageCount="pageCount" Filters="filters" />
+}
 @code {
     [SupplyParameterFromQuery(Name = "search")] public string? Search { get; set; }
-    [SupplyParameterFromQuery(Name = "category")] public int? CategoryId { get; set; }
+    [SupplyParameterFromQuery(Name = "category")] public string? Category { get; set; }
+    [SupplyParameterFromQuery(Name = "minPrice")] public string? MinPrice { get; set; }
+    [SupplyParameterFromQuery(Name = "maxPrice")] public string? MaxPrice { get; set; }
+    [SupplyParameterFromQuery(Name = "condition")] public string? ConditionValue { get; set; }
+    [SupplyParameterFromQuery(Name = "sort")] public string? Sort { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public string? PageNumber { get; set; }
+    private BrowseFilters filters = BrowseFilters.Parse(null, null, null, null, null, null, null);
     private List<CategoryDto> categories = [];
     private List<ListingDto> listings = [];
     private string? error;
+    private int currentPage = 1, pageCount = 1;
+    private string? CategoryName => categories.FirstOrDefault(c => c.Id == filters.Category)?.Name;
+    private string SearchPlaceholder => CategoryName is null ? "Hva leter du etter?" : $"Søk i {CategoryName.ToLowerInvariant()} …";
+    private string Heading => !string.IsNullOrWhiteSpace(filters.Search) ? $"Treff på «{filters.Search}»" : CategoryName ?? "Nye funn";
+    private string ResultText => listings.Count == 0 ? "0 annonser" : $"{listings.Count} annonser · viser {(currentPage - 1) * BrowseFilters.PageSize + 1}–{Math.Min(currentPage * BrowseFilters.PageSize, listings.Count)}";
     protected override async Task OnParametersSetAsync()
     {
-        error = null;
-        try { categories = await Api.GetAsync<List<CategoryDto>>("api/categories"); listings = await Api.GetAsync<List<ListingDto>>($"api/listings?search={Uri.EscapeDataString(Search ?? "")}" + (CategoryId is int id ? $"&categoryId={id}" : "")); }
-        catch (ApiException ex) { error = ex.Message; listings = []; }
+        listings = []; error = null; currentPage = 1; pageCount = 1;
+        filters = BrowseFilters.Parse(Search, Category, MinPrice, MaxPrice, ConditionValue, Sort, PageNumber);
+        try
+        {
+            categories = await Catalog.CategoriesAsync();
+            if (filters.Error is not null) { error = filters.Error; return; }
+            listings = await Catalog.ListingsAsync(filters);
+            pageCount = Math.Max(1, (listings.Count + BrowseFilters.PageSize - 1) / BrowseFilters.PageSize);
+            currentPage = Math.Min(filters.Page, pageCount);
+        }
+        catch (ApiException ex) { error = ex.Message; }
     }
-    private string CategoryUrl(int? id) => $"/?search={Uri.EscapeDataString(Search ?? "")}" + (id is int value ? $"&category={value}" : "");
-    private static string Assessment(string value) => value switch { "High" => "Høy pris", "Low" => "Lav pris", "Normal" => "Normal pris", _ => "For lite grunnlag" };
 }

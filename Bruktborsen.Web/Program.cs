@@ -36,6 +36,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ApiSessions>();
 builder.Services.AddScoped<ApiGateway>();
+builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<IMarketClient, MarketClient>();
 builder.Services.AddOptions<ApiOptions>().Bind(builder.Configuration.GetSection(ApiOptions.SectionName))
     .Validate(o => Uri.TryCreate(o.BaseUrl, UriKind.Absolute, out var uri) && (uri.Scheme == "https" || uri.Scheme == "http"), "Api:BaseUrl må være en absolutt HTTP(S)-adresse.")

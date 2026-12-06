@@ -2,13 +2,13 @@
 <header><nav class="topbar" aria-label="Hovedmeny">
 <a class="brand" href="/">brukt<span>børsen</span><b>.</b></a>
 <a class="quiet" href="/markedsinnsikt">Markedsinnsikt</a>
-<label class="theme-picker">Fargetema <span aria-hidden="true" class="swatches">● ● ●</span><select data-theme-picker aria-label="Velg fargetema"><option value="forest">Skog og sand</option><option value="ink">Blekk og aprikos</option><option value="plum">Plomme og salvie</option></select></label>
+<label class="theme-picker">Fargetema <span aria-hidden="true" class="theme-swatches"><i></i><i></i><i></i></span><select data-theme-picker aria-label="Velg fargetema"><option value="forest">Skog og sand</option><option value="ink">Blekk og aprikos</option><option value="plum">Plomme og salvie</option></select></label>
 <AuthorizeView><Authorized Context="auth">
-<details class="account"><summary>Min side</summary><div class="dropdown"><p>@auth.User.Identity?.Name</p><a href="/min-side">Oversikt</a><a href="/min-side#mine-annonser">Mine annonser</a><a href="/markedsinnsikt">Markedsinnsikt</a>
+<details class="account"><summary>Min side</summary><div class="dropdown"><p>@auth.User.Identity?.Name</p><a href="/min-side">Oversikt</a><a href="/min-side#mine-annonser">Mine annonser</a><button class="menu-placeholder" type="button" disabled title="Ikke aktivert ennå">Mine bud</button><button class="menu-placeholder" type="button" disabled title="Ikke aktivert ennå">Favoritter</button><a href="/markedsinnsikt">Markedsinnsikt</a>
 @if (auth.User.IsInRole("Admin")) { <a href="/administrasjon">Administrasjon</a> }
 <a href="/logg-ut" data-enhance-nav="false">Logg ut</a></div></details>
 </Authorized><NotAuthorized><a class="primary link-button" href="/logg-inn" data-enhance-nav="false">Logg inn</a></NotAuthorized></AuthorizeView>
-</nav></header>
+<button class="primary new-listing-button" type="button" disabled title="Annonseoppretting er ikke aktivert ennå">+ Ny annonse</button></nav></header>
 <main class="container">@Body</main>
 <footer class="container"><span>Bruktbørsen · Gode ting fortjener en ny eier.</span></footer>
 <div id="blazor-error-ui" role="alert">Noe gikk galt. <a href="">Last siden på nytt</a></div>

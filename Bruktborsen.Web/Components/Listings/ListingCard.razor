@@ -1,0 +1,17 @@
+<article class="listing-card">
+    <button type="button" class="image-link" data-preview-open="@PreviewId" aria-haspopup="dialog" aria-controls="@PreviewId" aria-label="@($"Forhåndsvis {Item.Title}")">
+        <ListingImage Url="@Item.ImageUrl" Title="@Item.Title" /><span class="preview-label"><span aria-hidden="true">⌕</span> Forhåndsvis</span>
+    </button>
+    <button type="button" class="card-heart" disabled aria-label="Lagre favoritt – ikke aktivert ennå" title="Favoritter er ikke aktivert ennå">♡</button>
+    <div class="listing-card-body"><p class="listing-meta">@Item.CategoryName · @ListingPresentation.ConditionName(Item.Condition)</p><p class="listing-price">@ListingPresentation.Money(Item.Price)</p><h3><a href="@DetailUrl">@Item.Title</a></h3><PriceBadge Value="@Item.PriceAssessment" /></div>
+    <dialog id="@PreviewId" class="listing-preview" aria-labelledby="@(PreviewId + "-title")">
+        <button type="button" class="dialog-close" data-preview-close aria-label="Lukk forhåndsvisning" autofocus>×</button>
+        <div class="preview-grid"><ListingImage Url="@Item.ImageUrl" Title="@Item.Title" /><div class="preview-info"><p class="eyebrow">Forhåndsvisning · @Item.CategoryName</p><h2 id="@(PreviewId + "-title")">@Item.Title</h2><p class="listing-price">@ListingPresentation.Money(Item.Price)</p><p class="muted">@ListingPresentation.ConditionName(Item.Condition)</p><PriceBadge Value="@Item.PriceAssessment" /><p class="preview-description">Se beskrivelse, selger og prisvurdering på annonsesiden.</p><a class="primary link-button" href="@DetailUrl">Se hele annonsen →</a></div></div>
+    </dialog>
+</article>
+@code {
+    [Parameter, EditorRequired] public ListingDto Item { get; set; } = default!;
+    [Parameter] public string ReturnUrl { get; set; } = "/";
+    private string PreviewId => $"listing-preview-{Item.Id}";
+    private string DetailUrl => ListingPresentation.DetailUrl(Item.Id, ReturnUrl);
+}

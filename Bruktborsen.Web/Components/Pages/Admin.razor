@@ -1,10 +1,61 @@
 @page "/administrasjon"
 @attribute [Authorize(Roles = "Admin")]
-@inject ApiGateway Api
-<PageTitle>Administrasjon – Bruktbørsen</PageTitle><h1>Administrasjon</h1><h2>Kategorier</h2>
+@rendermode InteractiveServer
+@inject MarketplaceService Marketplace
+<PageTitle>Administrasjon – Bruktbørsen</PageTitle>
+<p class="eyebrow">Administrasjon</p><h1>Kategorier</h1>
+@if (notice is not null) { <p class="form-success" role="status">@notice</p> }
 @if (error is not null) { <p class="form-error" role="alert">@error</p> }
-else if (categories is not null) { <div class="panel">@foreach (var category in categories) { <p>@category.Name</p> }</div> }
+<div class="admin-grid"><section class="panel"><h2>@(editingId is null ? "Ny kategori" : "Endre kategorinavn")</h2>
+<EditForm Model="model" OnValidSubmit="SaveAsync" FormName="category-editor"><DataAnnotationsValidator />
+<label for="category-name">Navn</label><InputText id="category-name" class="category-name-input" @bind-Value="model.Name" maxlength="50" disabled="@busy" /><ValidationMessage For="() => model.Name" />
+@if (formError is not null) { <p class="form-error" role="alert">@formError</p> }
+<div class="editor-actions"><button class="primary" type="submit" disabled="@busy">@(busy ? "Lagrer …" : editingId is null ? "Opprett kategori" : "Lagre navn")</button>@if (editingId is not null) { <button class="secondary" type="button" disabled="@busy" @onclick="CancelEdit">Avbryt</button> }</div>
+</EditForm></section>
+<section class="panel"><h2>Eksisterende kategorier</h2><p class="field-help">Kategorier med annonser kan ikke slettes.</p>
+@if (Categories is null) { <p>Laster kategorier …</p> }
+else if (Categories.Count == 0) { <p>Ingen kategorier er opprettet ennå.</p> }
+else { @foreach (var category in Categories.OrderBy(x => x.Name)) { <div class="category-row" @key="category.Id"><strong>@category.Name</strong><div class="offer-actions"><button type="button" class="secondary" disabled="@busy" @onclick="() => Edit(category)">Endre navn</button><button type="button" class="secondary" disabled="@busy" @onclick="() => AskDelete(category)">Slett</button></div></div> } }
+</section></div>
+<ConfirmDialog Visible="@(deleting is not null)" Title="@($"Slett kategorien «{deleting?.Name}»?")" Description="Kategorien fjernes fra markedsplassen. Kategorier som har annonser, kan ikke slettes." ConfirmText="Slett kategori" Busy="busy" Error="@dialogError" OnConfirm="DeleteAsync" OnCancel="CancelDelete" />
 @code {
-    private List<CategoryDto>? categories; private string? error;
-    protected override async Task OnInitializedAsync() { try { categories = await Api.GetAsync<List<CategoryDto>>("api/categories"); } catch (ApiException ex) { error = ex.Message; } }
+    [PersistentState] public List<CategoryDto>? Categories { get; set; }
+    private CategoryNameModel model = new();
+    private int? editingId;
+    private CategoryDto? deleting;
+    private string? error, formError, dialogError, notice;
+    private bool busy;
+    protected override async Task OnInitializedAsync() { if (Categories is null) await LoadAsync(); }
+    private async Task LoadAsync()
+    {
+        error = null;
+        try { Categories = await Marketplace.CategoriesAsync(); }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+    private void Edit(CategoryDto category) { editingId = category.Id; model = new() { Name = category.Name }; formError = null; notice = null; }
+    private void CancelEdit() { editingId = null; model = new(); formError = null; }
+    private void AskDelete(CategoryDto category) { deleting = category; dialogError = null; notice = null; }
+    private void CancelDelete() { if (!busy) { deleting = null; dialogError = null; } }
+    private async Task SaveAsync()
+    {
+        if (busy) return;
+        busy = true; formError = null; notice = null;
+        try { await Marketplace.SaveCategoryAsync(editingId, model.Name); notice = editingId is null ? "Kategorien er opprettet." : "Kategorinavnet er endret."; CancelEdit(); await LoadAsync(); }
+        catch (ApiException ex) { formError = ex.Message; }
+        finally { busy = false; }
+    }
+    private async Task DeleteAsync()
+    {
+        if (busy || deleting is null) return;
+        busy = true; dialogError = null;
+        try
+        {
+            await Marketplace.DeleteCategoryAsync(deleting.Id);
+            if (editingId == deleting.Id) CancelEdit();
+            Categories?.RemoveAll(x => x.Id == deleting.Id);
+            deleting = null; notice = "Kategorien er slettet.";
+        }
+        catch (ApiException ex) { dialogError = ex.Message; }
+        finally { busy = false; }
+    }
 }

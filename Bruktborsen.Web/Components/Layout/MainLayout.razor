@@ -4,7 +4,7 @@
 <a class="quiet" href="/markedsinnsikt">Markedsinnsikt</a>
 <label class="theme-picker">Fargetema <span aria-hidden="true" class="theme-swatches"><i></i><i></i><i></i></span><select data-theme-picker aria-label="Velg fargetema"><option value="forest">Skog og sand</option><option value="ink">Blekk og aprikos</option><option value="plum">Plomme og salvie</option></select></label>
 <AuthorizeView><Authorized Context="auth">
-<details class="account"><summary>Min side</summary><div class="dropdown"><p>@auth.User.Identity?.Name</p><a href="/min-side">Oversikt</a><a href="/min-side#mine-annonser">Mine annonser</a><button class="menu-placeholder" type="button" disabled title="Ikke aktivert ennå">Mine bud</button><button class="menu-placeholder" type="button" disabled title="Ikke aktivert ennå">Favoritter</button><a href="/markedsinnsikt">Markedsinnsikt</a>
+<details class="account"><summary>Min side</summary><div class="dropdown"><p>@auth.User.Identity?.Name</p><a href="/min-side">Oversikt</a><a href="/min-side#mine-annonser">Mine annonser</a><a href="/mine-bud">Mine bud</a><a href="/favoritter">Favoritter</a><a href="/markedsinnsikt">Markedsinnsikt</a>
 @if (auth.User.IsInRole("Admin")) { <a href="/administrasjon">Administrasjon</a> }
 <a href="/logg-ut" data-enhance-nav="false">Logg ut</a></div></details>
 </Authorized><NotAuthorized><a class="primary link-button" href="/logg-inn" data-enhance-nav="false">Logg inn</a></NotAuthorized></AuthorizeView>

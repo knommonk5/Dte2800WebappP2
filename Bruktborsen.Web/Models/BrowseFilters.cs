@@ -59,6 +59,6 @@ public sealed class BrowseFilters
     public static string SafeReturnUrl(string? value)
     {
         if (string.IsNullOrEmpty(value) || value.Contains('\\') || value.Any(char.IsControl)) return "/";
-        return value.Split('?', '#')[0] is "/" or "/annonser" ? value : "/";
+        return value.Split('?', '#')[0] is "/" or "/annonser" or "/favoritter" ? value : "/";
     }
 }

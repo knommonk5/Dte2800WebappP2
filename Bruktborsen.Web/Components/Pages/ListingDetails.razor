@@ -15,9 +15,9 @@ else if (history.Count == 0) { <p class="muted">Ingen registrerte prisendringer.
 else { <div class="history-scroll"><table class="price-history"><thead><tr><th scope="col">Dato</th><th scope="col">Tidligere pris</th><th scope="col">Ny pris</th></tr></thead><tbody>@foreach (var change in history.OrderByDescending(c => c.ChangedDate)) { <tr><td>@change.ChangedDate.ToString("dd.MM.yyyy")</td><td>@ListingPresentation.Money(change.OldPrice)</td><td>@ListingPresentation.Money(change.NewPrice)</td></tr> }</tbody></table></div> }
 </section></div><aside class="listing-summary"><p class="eyebrow">@listing.CategoryName · @ListingPresentation.ConditionName(listing.Condition)</p><h1>@listing.Title</h1><p class="detail-price">@ListingPresentation.Money(listing.Price)</p>
 @if (listing.Status == ListingStatus.Sold) { <p class="sold-label">Denne varen er solgt.</p> }
-<button type="button" class="favorite-button" disabled><span aria-hidden="true">♡</span> Lagre favoritt</button>
+@if (listing.Status == ListingStatus.Active) { <FavoriteButton @rendermode="InteractiveServer" ListingId="listing.Id" ReturnUrl="@($"/annonser/{listing.Id}")" /> }
 <section class="price-assessment"><h2>Hvordan ligger prisen an?</h2><PriceBadge Value="@listing.PriceAssessment" /><p>@ListingPresentation.AssessmentDescription(listing.PriceAssessment)</p><details><summary>Om prisvurderingen</summary><p>Vurderingen bruker historiske salgspriser i samme kategori og justerer for varens tilstand. Den tar ikke særskilt hensyn til merke, modell eller alder. Dette er veiledning, ikke en verdivurdering av akkurat denne varen.</p></details></section>
-<section class="bid-panel"><h2>Interessert i varen?</h2><label for="bid-amount">Ditt bud i kroner</label><div class="bid-controls"><input id="bid-amount" type="number" placeholder="Budbeløp" disabled /><button class="primary" type="button" disabled>Gi bud</button></div><p class="inactive-note">Bud og favoritter er ikke aktivert ennå.</p></section>
+<BidPanel @rendermode="InteractiveServer" ListingId="listing.Id" SellerId="@listing.SellerId" Price="listing.Price" Status="listing.Status" />
 <section class="seller-panel"><div class="seller-avatar" aria-hidden="true">@Initial</div><div><h2>Selges av</h2><p>@listing.SellerName</p></div></section></aside></div>
 }
 @code {

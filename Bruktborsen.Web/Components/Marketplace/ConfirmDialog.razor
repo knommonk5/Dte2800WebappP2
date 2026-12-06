@@ -1,0 +1,39 @@
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+<dialog @ref="dialog" class="delete-dialog confirm-dialog" aria-labelledby="@titleId" data-busy="@Busy.ToString().ToLowerInvariant()">
+<h2 id="@titleId">@Title</h2><p>@Description</p>
+@if (Error is not null) { <p class="form-error" role="alert">@Error</p> }
+<div class="editor-actions"><button type="button" class="secondary" disabled="@Busy" @onclick="CancelAsync" autofocus>Avbryt</button><button type="button" class="primary" disabled="@Busy" @onclick="OnConfirm">@(Busy ? "Utfører …" : ConfirmText)</button></div>
+</dialog>
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public string Title { get; set; } = "Bekreft handling";
+    [Parameter] public string Description { get; set; } = "";
+    [Parameter] public string ConfirmText { get; set; } = "Bekreft";
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+    private readonly string titleId = "confirmation-" + Guid.NewGuid().ToString("N");
+    private ElementReference dialog;
+    private bool shown;
+    private DotNetObjectReference<ConfirmDialog>? reference;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) { reference = DotNetObjectReference.Create(this); await JS.InvokeVoidAsync("bbDialogs.bind", dialog, reference); }
+        if (Visible != shown)
+        {
+            shown = Visible;
+            await JS.InvokeVoidAsync(Visible ? "bbDialogs.open" : "bbDialogs.close", dialog);
+        }
+    }
+    private Task CancelAsync() => Busy ? Task.CompletedTask : OnCancel.InvokeAsync();
+    [JSInvokable] public Task DialogCancelled() => InvokeAsync(CancelAsync);
+    public async ValueTask DisposeAsync()
+    {
+        try { if (reference is not null) await JS.InvokeVoidAsync("bbDialogs.unbind", dialog); }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException or InvalidOperationException) { }
+        reference?.Dispose();
+    }
+}

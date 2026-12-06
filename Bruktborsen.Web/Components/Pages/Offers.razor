@@ -1,0 +1,92 @@
+@page "/mine-bud"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject MarketplaceService Marketplace
+<PageTitle>Mine bud – Bruktbørsen</PageTitle>
+<p class="eyebrow">Min markedsplass</p><h1>Budoversikt</h1>
+<nav class="market-tabs" aria-label="Velg budoversikt"><a href="/mine-bud" aria-current="@(Incoming ? null : "page")">Mine bud</a><a href="/mine-bud?vis=mottatte" aria-current="@(Incoming ? "page" : null)">Mottatte bud</a></nav>
+<div class="section-heading"><h2>@(Incoming ? "Mottatte bud" : "Mine bud")</h2><button type="button" class="secondary" @onclick="ReloadAsync" disabled="@busy">Oppdater</button></div>
+@if (Incoming && ListingId is not null) { <p>Viser bud for én annonse. <a href="/mine-bud?vis=mottatte">Se alle mottatte bud</a></p> }
+@if (loadError is not null) { <p class="form-error" role="alert">@loadError <a href="/logg-inn" data-enhance-nav="false">Logg inn</a></p> }
+@if (notice is not null) { <p class="form-success" role="status">@notice</p> }
+@if (Incoming) {
+    @if (Received is null && loadError is null) { <p>Laster mottatte bud …</p> }
+    else if (Received is { Count: 0 }) { <section class="panel"><p>Du har ikke mottatt noen bud ennå.</p><a href="/min-side#mine-annonser">Se egne annonser</a></section> }
+    else if (Received is not null) {
+        @foreach (var group in Received.OrderByDescending(x => x.Offers.Any(o => o.Status == OfferStatus.Pending)).ThenByDescending(x => x.Offers.Select(o => o.CreatedDate).DefaultIfEmpty(DateTime.MinValue).Max())) {
+        <section class="panel offer-group" @key="group.ListingId"><div class="section-heading"><h3>@if (group.Status == ListingStatus.Removed) { @group.Title } else { <a href="@($"/annonser/{group.ListingId}")">@group.Title</a> }</h3><span class="muted">@(group.Status == ListingStatus.Sold ? "Solgt" : group.Status == ListingStatus.Removed ? "Fjernet" : "Aktiv annonse")</span></div>
+        @if (group.Offers.Count == 0) { <p>Denne annonsen har ingen bud ennå.</p> }
+        @foreach (var offer in ListingPresentation.OrderOffers(group.Offers)) {
+            <article class="offer-row" @key="offer.Id"><div><h4>@offer.BuyerName</h4><p class="offer-amount">@ListingPresentation.OfferMoney(offer.Amount)</p><p class="muted">@offer.CreatedDate.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</p><span class="offer-status status-@offer.Status.ToString().ToLowerInvariant()">@ListingPresentation.OfferStatusName(offer.Status)</span></div>
+            @if (offer.Status == OfferStatus.Pending && group.Status == ListingStatus.Active) { <div class="offer-actions"><button class="primary" type="button" disabled="@busy" @onclick="() => AskAccept(offer)">Aksepter</button><button class="secondary" type="button" disabled="@busy" @onclick='() => ActAsync(offer, "reject")'>Avslå</button></div> }
+            @if (actionErrorId == offer.Id && actionError is not null) { <p class="form-error row-feedback" role="alert">@actionError</p> }
+            </article>
+        }
+        </section>
+        }
+    }
+}
+else {
+    @if (Mine is null && loadError is null) { <p>Laster budene dine …</p> }
+    else if (Mine is { Count: 0 }) { <section class="panel"><p>Du har ikke gitt noen bud ennå.</p><a href="/">Finn noe på markedsplassen</a></section> }
+    else if (Mine is not null) {
+        @foreach (var offer in ListingPresentation.OrderOffers(Mine)) {
+        <article class="panel offer-row" @key="offer.Id"><div><h3><a href="@($"/annonser/{offer.ListingId}")">@offer.ListingTitle</a></h3><p class="offer-amount">@ListingPresentation.OfferMoney(offer.Amount)</p><p class="muted">@offer.CreatedDate.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</p><span class="offer-status status-@offer.Status.ToString().ToLowerInvariant()">@ListingPresentation.OfferStatusName(offer.Status)</span></div>
+        @if (offer.Status == OfferStatus.Pending) { <button class="secondary" type="button" disabled="@busy" @onclick='() => ActAsync(offer, "withdraw")'>Trekk bud</button> }
+        @if (actionErrorId == offer.Id && actionError is not null) { <p class="form-error row-feedback" role="alert">@actionError</p> }
+        </article>
+        }
+    }
+}
+<ConfirmDialog Visible="@(selected is not null)" Title="@($"Aksepter bud på {ListingPresentation.OfferMoney(selected?.Amount ?? 0)}?")" Description="@($"Varen «{selected?.ListingTitle}» markeres som solgt. Alle andre ventende bud på annonsen avslås automatisk.")" ConfirmText="Aksepter bud" Busy="busy" Error="@dialogError" OnConfirm="AcceptAsync" OnCancel="CancelAccept" />
+@code {
+    [SupplyParameterFromQuery(Name = "vis")] public string? View { get; set; }
+    [SupplyParameterFromQuery(Name = "annonse")] public int? ListingId { get; set; }
+    [PersistentState] public int? ReceivedForListing { get; set; }
+    [PersistentState] public List<OfferDto>? Mine { get; set; }
+    [PersistentState] public List<ReceivedOfferGroup>? Received { get; set; }
+    private bool Incoming => View == "mottatte";
+    private OfferDto? selected;
+    private bool busy;
+    private string? loadError, actionError, dialogError, notice;
+    private int? actionErrorId;
+    protected override async Task OnParametersSetAsync()
+    {
+        if ((Incoming && (Received is null || ReceivedForListing != ListingId)) || (!Incoming && Mine is null)) await LoadAsync();
+    }
+    private async Task LoadAsync()
+    {
+        loadError = null;
+        try { if (Incoming) { Received = await Marketplace.ReceivedAsync(ListingId); ReceivedForListing = ListingId; } else Mine = await Marketplace.MyOffersAsync(); }
+        catch (ApiException ex) { loadError = ex.Message; }
+    }
+    private async Task ReloadAsync() { if (busy) return; busy = true; try { await LoadAsync(); } finally { busy = false; } }
+    private void AskAccept(OfferDto offer) { selected = offer; dialogError = null; notice = null; }
+    private void CancelAccept() { if (!busy) { selected = null; dialogError = null; } }
+    private async Task AcceptAsync()
+    {
+        if (busy || selected is null) return;
+        busy = true; dialogError = null;
+        try
+        {
+            var accepted = await Marketplace.ActAsync(selected.Id, "accept");
+            if (Received?.FirstOrDefault(x => x.ListingId == accepted.ListingId) is { } group)
+            {
+                group.Status = ListingStatus.Sold;
+                foreach (var offer in group.Offers.Where(x => x.Status == OfferStatus.Pending)) offer.Status = offer.Id == accepted.Id ? OfferStatus.Accepted : OfferStatus.Rejected;
+            }
+            selected = null; notice = "Budet er akseptert. Varen er solgt, og øvrige ventende bud er avslått.";
+            await LoadAsync();
+        }
+        catch (ApiException ex) { dialogError = ex.Message; }
+        finally { busy = false; }
+    }
+    private async Task ActAsync(OfferDto offer, string action)
+    {
+        if (busy) return;
+        busy = true; actionError = null; actionErrorId = offer.Id; notice = null;
+        try { var updated = await Marketplace.ActAsync(offer.Id, action); offer.Status = updated.Status; notice = action == "withdraw" ? "Budet er trukket tilbake." : "Budet er avslått."; }
+        catch (ApiException ex) { actionError = ex.Message; }
+        finally { busy = false; }
+    }
+}

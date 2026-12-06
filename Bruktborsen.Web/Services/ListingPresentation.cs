@@ -20,4 +20,10 @@ public static class ListingPresentation
     };
     public static string DetailUrl(int id, string returnUrl) => $"/annonser/{id}?returnUrl={Uri.EscapeDataString(returnUrl)}";
     public static bool HasImage(string? value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http";
+    public static string OfferMoney(decimal value) => value.ToString("N2", Norwegian) + " kr";
+    public static string OfferStatusName(OfferStatus value) => value switch
+    {
+        OfferStatus.Pending => "Venter på svar", OfferStatus.Accepted => "Akseptert", OfferStatus.Rejected => "Avslått", OfferStatus.Withdrawn => "Trukket tilbake", _ => "Ukjent"
+    };
+    public static IEnumerable<OfferDto> OrderOffers(IEnumerable<OfferDto> offers) => offers.OrderByDescending(x => x.Status == OfferStatus.Pending).ThenByDescending(x => x.CreatedDate);
 }

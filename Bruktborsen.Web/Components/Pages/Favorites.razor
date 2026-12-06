@@ -1,0 +1,24 @@
+@page "/favoritter"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject FavoriteState FavoritesState
+<PageTitle>Favoritter – Bruktbørsen</PageTitle>
+<p class="eyebrow">Min markedsplass</p><h1>Favoritter</h1>
+<p>Aktive annonser du har lagret. Du kan fjerne og gjenopprette hjertet før du forlater siden.</p>
+@if (error is not null) { <p class="form-error" role="alert">@error <a href="/logg-inn" data-enhance-nav="false">Logg inn</a></p> }
+else if (Items is null) { <p>Laster favoritter …</p> }
+else if (Items.Count == 0) { <section class="panel"><p>Du har ingen favoritter ennå.</p><a href="/">Finn noe på markedsplassen</a></section> }
+else { <div class="listing-grid">@foreach (var item in Items) { <ListingCard @key="item.Id" Item="item" ReturnUrl="/favoritter" /> }</div> }
+@code {
+    [PersistentState] public List<ListingDto>? Items { get; set; }
+    private string? error;
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (Items is null) Items = (await FavoritesState.GetAsync()).ToList();
+            else FavoritesState.Seed(Items);
+        }
+        catch (ApiException ex) { error = ex.Message; }
+    }
+}

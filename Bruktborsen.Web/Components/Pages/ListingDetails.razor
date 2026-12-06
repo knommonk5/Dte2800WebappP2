@@ -1,12 +1,13 @@
 @page "/annonser/{Id:int}"
 @inject CatalogService Catalog
 <PageTitle>@(listing is null ? "Annonse – Bruktbørsen" : listing.Title + " – Bruktbørsen")</PageTitle>
+@if (Saved is "created" or "updated") { <p class="form-success" role="status">@(Saved == "created" ? "Annonsen er publisert." : "Endringene er lagret.") <a href="/min-side#mine-annonser">Mine annonser</a></p> }
 <a class="back-to-results" href="@BackUrl">← Tilbake til treff</a>
 @if (notFound) { <section class="empty-results"><h1>Annonsen finnes ikke.</h1><p>Den kan ha blitt fjernet, eller lenken kan være feil.</p><a href="/">Se andre annonser</a></section> }
 else if (error is not null) { <section class="panel" role="alert"><h1>Annonsen kunne ikke hentes</h1><p>@error</p><a href="@RetryUrl">Prøv igjen</a></section> }
 else if (listing is not null) {
 <nav class="breadcrumbs" aria-label="Brødsmulesti"><a href="/">Alle annonser</a><span aria-hidden="true">/</span><a href="@CategoryUrl">@listing.CategoryName</a></nav>
-<div class="listing-detail-grid"><div><ListingImage Url="@listing.ImageUrl" Title="@listing.Title" CssClass="detail-image" Eager="true" /><p class="image-caption">Bilde av @listing.Title</p>
+<div class="listing-detail-grid"><div><ListingImage CategoryName="@listing.CategoryName" CssClass="detail-image" Eager="true" /><p class="image-caption">Kategoriillustrasjon – ikke bilde av varen</p>
 <section class="detail-section"><h2>Om varen</h2><p class="listing-description">@(string.IsNullOrWhiteSpace(listing.Description) ? "Selgeren har ikke lagt inn en beskrivelse." : listing.Description)</p><dl class="specifications"><div><dt>Tilstand</dt><dd>@ListingPresentation.ConditionName(listing.Condition)</dd></div><div><dt>Kategori</dt><dd>@listing.CategoryName</dd></div><div><dt>Publisert</dt><dd>@listing.CreatedDate.ToString("dd.MM.yyyy")</dd></div><div><dt>Annonse-ID</dt><dd>@listing.Id</dd></div></dl></section>
 <section class="detail-section"><h2>Prishistorikk</h2>
 @if (historyError) { <p class="muted">Prishistorikken kunne ikke hentes akkurat nå.</p> }
@@ -20,6 +21,7 @@ else { <div class="history-scroll"><table class="price-history"><thead><tr><th s
 <section class="seller-panel"><div class="seller-avatar" aria-hidden="true">@Initial</div><div><h2>Selges av</h2><p>@listing.SellerName</p></div></section></aside></div>
 }
 @code {
+    [SupplyParameterFromQuery(Name = "saved")] public string? Saved { get; set; }
     [Parameter] public int Id { get; set; }
     [SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnUrl { get; set; }
     private ListingDto? listing;

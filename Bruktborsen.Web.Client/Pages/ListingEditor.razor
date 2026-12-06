@@ -1,0 +1,87 @@
+@page "/annonser/ny"
+@page "/annonser/{Id:int}/rediger"
+@attribute [Authorize]
+@rendermode InteractiveWebAssembly
+@using Microsoft.AspNetCore.Components.Forms
+@using Bruktborsen.Web.Client.Components
+@inject IListingEditorClient Editor
+@inject NavigationManager Navigation
+<PageTitle>@Heading – Bruktbørsen</PageTitle>
+<a class="back-to-results" href="/min-side#mine-annonser">← Mine annonser</a>
+<p class="eyebrow">Min markedsplass</p><h1>@Heading</h1>
+@if (loadError is not null) { <div class="panel" role="alert"><p>@loadError</p><a href="/logg-inn" data-enhance-nav="false">Logg inn</a> · <a href="/min-side">Til oversikten</a></div> }
+else if (Data is null) { <p>Laster skjemaet …</p> }
+else {
+<EditForm Model="Data.Model" OnValidSubmit="SaveAsync" FormName="listing-editor">
+<DataAnnotationsValidator /><ValidationSummary />
+@if (error is not null) { <p class="form-error" role="alert">@error</p> }
+<div class="editor-grid"><section class="panel editor-fields"><h2>Om varen</h2>
+<fieldset disabled="@saving">
+<label for="listing-title">Tittel</label><InputText id="listing-title" @bind-Value="Data.Model.Title" maxlength="100" /><ValidationMessage For="() => Data.Model.Title" />
+<label for="listing-category">Kategori</label><InputSelect id="listing-category" @bind-Value="Data.Model.CategoryId" @bind-Value:after="UpdateSuggestionAsync"><option value="0">Velg kategori</option>@foreach (var category in Data.Categories) { <option value="@category.Id">@category.Name</option> }</InputSelect><ValidationMessage For="() => Data.Model.CategoryId" />
+<label for="listing-condition">Tilstand</label><InputSelect id="listing-condition" TValue="Condition?" @bind-Value="Data.Model.Condition" @bind-Value:after="UpdateSuggestionAsync"><option value="">Velg tilstand</option>@foreach (var condition in Enum.GetValues<Condition>()) { <option value="@condition">@CategoryArtwork.ConditionName(condition)</option> }</InputSelect><ValidationMessage For="() => Data.Model.Condition" />
+<label for="listing-description">Beskrivelse <span class="muted">(valgfritt)</span></label><InputTextArea id="listing-description" @bind-Value="Data.Model.Description" rows="7" maxlength="2000" /><ValidationMessage For="() => Data.Model.Description" />
+<div class="mobile-price-help">@PriceHelp</div>
+<label for="listing-price">Din pris i kroner</label><InputPrice id="listing-price" @bind-Value="Data.Model.Price" /><ValidationMessage For="() => Data.Model.Price" />
+<label for="listing-original-price">Opprinnelig pris i kroner <span class="muted">(valgfritt)</span></label><InputPrice id="listing-original-price" @bind-Value="Data.Model.OriginalPrice" /><p class="field-help">La stå på 0 hvis du ikke kjenner den opprinnelige prisen.</p><ValidationMessage For="() => Data.Model.OriginalPrice" />
+</fieldset>
+<div class="editor-actions"><button type="submit" class="primary" disabled="@saving">@(saving ? "Lagrer …" : Id is null ? "Publiser annonse" : "Lagre endringer")</button><a href="/min-side#mine-annonser">Avbryt</a></div>
+</section><aside class="editor-aside"><div class="desktop-price-help">@PriceHelp</div><section class="panel category-preview"><img src="@CategoryArtwork.Url(CategoryName)" alt="" /><h2>@(CategoryName ?? "Kategoriillustrasjon")</h2><p>Illustrasjon – ikke bilde av varen. Velges automatisk fra kategorien.</p></section></aside></div>
+</EditForm>
+}
+@code {
+    private RenderFragment PriceHelp => @<section class="panel suggestion-panel" aria-live="polite" aria-busy="@suggesting"><p class="eyebrow">Prishjelp</p><h2>Foreslått pris</h2>
+@if (suggesting) { <p>Henter prisforslag …</p> }
+else if (suggestionError is not null) { <p>@suggestionError</p><button class="secondary" type="button" @onclick="UpdateSuggestionAsync">Prøv igjen</button> }
+else if (Data!.Suggestion is { HasSufficientData: true, SuggestedPrice: decimal price } suggestion) {
+<output class="suggested-price">@price.ToString("N0") kr</output><p>Basert på @suggestion.SampleSize tidligere salg i kategorien, justert for tilstand.</p><button class="secondary" type="button" disabled="@(saving || price < 1 || price > int.MaxValue)" @onclick="UseSuggestion">Bruk foreslått pris</button>
+}
+else if (Data!.Model.CategoryId > 0 && Data.Model.Condition is not null) { <p>Det finnes for få sammenlignbare salg til å foreslå en pris. Du kan sette prisen selv.</p> }
+else { <p>Velg kategori og tilstand for å få et prisforslag.</p> }
+<p class="field-help">Forslaget oppdateres automatisk når kategori eller tilstand endres. Din pris endres bare når du velger «Bruk foreslått pris». Merke, modell og alder er ikke tatt med i beregningen.</p>
+</section>;
+
+    [Parameter] public int? Id { get; set; }
+    [PersistentState] public EditorData? Data { get; set; }
+    [PersistentState] public int? LoadedId { get; set; }
+    private string? loadError, error, suggestionError;
+    private bool saving, suggesting;
+    private int suggestionVersion;
+    private string Heading => Id is null ? "Legg ut en annonse" : "Rediger annonsen";
+    private string? CategoryName => Data?.Categories.FirstOrDefault(x => x.Id == Data.Model.CategoryId)?.Name;
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Data is not null && LoadedId == Id) { suggestionError = Data.SuggestionError; return; }
+        ++suggestionVersion; Data = null; loadError = null; error = null;
+        try { Data = await Editor.LoadAsync(Id); LoadedId = Id; suggestionError = Data.SuggestionError; }
+        catch (ListingClientException ex) { loadError = ex.Message; }
+    }
+    private async Task UpdateSuggestionAsync()
+    {
+        if (Data is null) return;
+        var version = ++suggestionVersion;
+        Data.Suggestion = null; suggestionError = null; suggesting = false;
+        if (Data.Model.CategoryId <= 0 || Data.Model.Condition is null) return;
+        suggesting = true;
+        try
+        {
+            var suggestion = await Editor.SuggestAsync(Data.Model.CategoryId, Data.Model.Condition.Value);
+            if (version == suggestionVersion) Data.Suggestion = suggestion;
+        }
+        catch (ListingClientException ex) { if (version == suggestionVersion) suggestionError = ex.Message; }
+        finally { if (version == suggestionVersion) suggesting = false; }
+    }
+    private void UseSuggestion()
+    {
+        if (Data?.Suggestion is { HasSufficientData: true, SuggestedPrice: decimal price } && price >= 1 && price <= int.MaxValue)
+            Data.Model.Price = (int)Math.Round(price, 0, MidpointRounding.AwayFromZero);
+    }
+    private async Task SaveAsync()
+    {
+        if (saving || Data is null) return;
+        saving = true; error = null;
+        try { var id = await Editor.SaveAsync(Id, Data.Model); Navigation.NavigateTo($"/annonser/{id}?saved={(Id is null ? "created" : "updated")}", forceLoad: true); }
+        catch (ListingClientException ex) { error = ex.Message; }
+        finally { saving = false; }
+    }
+}

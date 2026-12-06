@@ -3,20 +3,64 @@
 @rendermode InteractiveServer
 @inject AuthenticationStateProvider Authentication
 @inject ApiGateway Api
+@inject Microsoft.JSInterop.IJSRuntime JS
+@using Microsoft.JSInterop
 <PageTitle>Min side – Bruktbørsen</PageTitle>
 <h1>Min side</h1>
 @if (error is not null) { <p class="form-error" role="alert">@error</p><a href="/logg-inn?returnUrl=/min-side" data-enhance-nav="false">Logg inn på nytt</a> }
 else if (Profile is null) { <p>Laster oversikten …</p> }
 else {
 <section class="panel"><h2>Hei, @Profile.FullName</h2><p>@Profile.Email</p><p>Rolle: @string.Join(", ", Profile.Roles)</p><button class="secondary" @onclick="ReloadAsync" disabled="@busy">@(busy ? "Oppdaterer …" : "Oppdater oversikten")</button></section>
-<h2 id="mine-annonser">Mine annonser</h2>
-@if (Listings is { Count: > 0 }) { <div class="own-list">@foreach (var item in Listings) { <article class="panel"><h3>@item.Title</h3><p>@item.Price.ToString("N0") kr · @Status(item.Status)</p></article> }</div> }
+<div class="own-heading"><h2 id="mine-annonser">Mine annonser</h2><a class="primary link-button" href="/annonser/ny">+ Ny annonse</a></div>
+@if (notice is not null) { <p class="form-success" role="status">@notice</p> }
+@if (pendingDelete is not null) {
+<dialog @ref="deleteDialog" class="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description" data-busy="@deleting.ToString().ToLowerInvariant()">
+<h2 id="delete-title">Fjern «@pendingDelete.Title»?</h2><p id="delete-description">Annonsen fjernes fra markedsplassen, og ventende bud avslås. Dette kan ikke angres her.</p>
+@if (deleteError is not null) { <p class="form-error" role="alert">@deleteError</p> }
+<div class="editor-actions"><button type="button" class="secondary" disabled="@deleting" @onclick="CancelDeleteAsync" autofocus>Avbryt</button><button type="button" class="primary" disabled="@deleting" @onclick="DeleteAsync">@(deleting ? "Fjerner …" : "Fjern annonse")</button></div>
+</dialog>
+}
+@if (Listings is { Count: > 0 }) { <div class="own-list">@foreach (var item in Listings) { <article class="panel"><h3>@if (item.Status != ListingStatus.Removed) { <a href="@($"/annonser/{item.Id}")">@item.Title</a> } else { @item.Title }</h3><p>@item.Price.ToString("N0") kr · @Status(item.Status)</p>
+@if (item.Status == ListingStatus.Active) { <div class="editor-actions"><a class="secondary link-button" href="@($"/annonser/{item.Id}/rediger")">Rediger</a><button class="secondary" disabled="@deleting" @onclick="() => ConfirmDelete(item)">Fjern</button></div> }</article> }</div> }
 else { <p>Du har ingen annonser ennå.</p> }
 }
 @code {
     [PersistentState] public UserDto? Profile { get; set; }
     [PersistentState] public List<ListingDto>? Listings { get; set; }
-    private string? error;
+    private string? error, notice, deleteError;
+    private ListingDto? pendingDelete;
+    private bool deleting, openDeleteDialog;
+    private ElementReference deleteDialog;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (openDeleteDialog && pendingDelete is not null)
+        {
+            openDeleteDialog = false;
+            await JS.InvokeVoidAsync("bbDialogs.open", deleteDialog);
+        }
+    }
+    private async Task CancelDeleteAsync()
+    {
+        if (deleting) return;
+        await JS.InvokeVoidAsync("bbDialogs.close", deleteDialog);
+        pendingDelete = null; deleteError = null;
+    }
+    private void ConfirmDelete(ListingDto item) { pendingDelete = item; notice = null; deleteError = null; openDeleteDialog = true; }
+    private async Task DeleteAsync()
+    {
+        if (deleting || pendingDelete is null) return;
+        deleting = true; deleteError = null;
+        try
+        {
+            var user = (await Authentication.GetAuthenticationStateAsync()).User;
+            await Api.WriteAsync<object>(HttpMethod.Delete, $"api/listings/{pendingDelete.Id}", null, user);
+            await JS.InvokeVoidAsync("bbDialogs.close", deleteDialog);
+            pendingDelete = null; notice = "Annonsen er fjernet fra markedsplassen.";
+            await LoadAsync();
+        }
+        catch (ApiException ex) { deleteError = ex.Message; }
+        finally { deleting = false; }
+    }
     private bool busy;
     protected override async Task OnInitializedAsync() { if (Profile is null || Listings is null) await LoadAsync(); }
     private async Task LoadAsync()

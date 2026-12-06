@@ -1,10 +1,9 @@
-<div class="product-image @(ListingPresentation.HasImage(Url) ? "has-image" : "") @CssClass">
-    @if (ListingPresentation.HasImage(Url)) { <img src="@Url" alt="@Title" loading="@(Eager ? "eager" : "lazy")" decoding="async" data-listing-image /> }
-    <span class="image-fallback"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="9" y="13" width="46" height="38" rx="5"/><circle cx="23" cy="25" r="5"/><path d="m10 45 15-12 10 8 9-8 11 10"/></svg><span>Bilde mangler</span></span>
+<div class="product-image category-art @CssClass">
+    <img src="@CategoryArtwork.Url(CategoryName)" alt="@($"Illustrasjon for {CategoryName ?? "kategori"}, ikke bilde av varen")" loading="@(Eager ? "eager" : "lazy")" />
+    <span class="illustration-label">Illustrasjon</span>
 </div>
 @code {
-    [Parameter] public string? Url { get; set; }
-    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? CategoryName { get; set; }
     [Parameter] public string CssClass { get; set; } = "";
     [Parameter] public bool Eager { get; set; }
 }

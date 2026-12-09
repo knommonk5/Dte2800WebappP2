@@ -1,8 +1,8 @@
 <form method="get" action="/" class="listing-filters" aria-label="Filtrer og sorter annonser">
     <input type="hidden" name="search" value="@Filters.Search" />
     @if (Filters.Category.HasValue) { <input type="hidden" name="category" value="@Filters.Category" /> }
-    <label>Pris fra<input name="minPrice" type="number" min="0" step="1" value="@Filters.MinPrice" placeholder="0 kr" /></label>
-    <label>Pris til<input name="maxPrice" type="number" min="0" step="1" value="@Filters.MaxPrice" placeholder="Alle priser" /></label>
+    <label>Pris fra<input name="minPrice" type="text" inputmode="numeric" pattern="[0-9]*" value="@Filters.MinPrice" placeholder="0 kr" /></label>
+    <label>Pris til<input name="maxPrice" type="text" inputmode="numeric" pattern="[0-9]*" value="@Filters.MaxPrice" placeholder="Alle priser" /></label>
     <label>Tilstand<select name="condition"><option value="" selected="@(!Filters.Condition.HasValue)">Alle tilstander</option>@foreach (var condition in Enum.GetValues<Condition>()) { <option value="@((int)condition)" selected="@(Filters.Condition == condition)">@ListingPresentation.ConditionName(condition)</option> }</select></label>
     <label>Sorter etter<select name="sort"><option value="newest" selected="@(Filters.Sort == "newest")">Nyeste først</option><option value="price_asc" selected="@(Filters.Sort == "price_asc")">Pris: lav til høy</option><option value="price_desc" selected="@(Filters.Sort == "price_desc")">Pris: høy til lav</option></select></label>
     <button class="primary" type="submit">Vis treff</button><a href="/" class="reset-link">Nullstill</a>

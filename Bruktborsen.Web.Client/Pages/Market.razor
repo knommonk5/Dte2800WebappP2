@@ -1,26 +1,225 @@
 @page "/markedsinnsikt"
 @rendermode InteractiveWebAssembly
+@using Bruktborsen.Web.Client.Services
+@using System.Text.Json
 @inject IMarketClient MarketClient
+
 <PageTitle>Markedsinnsikt – Bruktbørsen</PageTitle>
-<p class="eyebrow">Markedsinnsikt</p><h1>Et blikk på bruktmarkedet.</h1>
-@if (error is not null) { <p class="form-error" role="alert">@error</p><button class="primary" @onclick="LoadAsync">Prøv igjen</button> }
-else if (Overview is null) { <p>Laster markedsoversikten …</p> }
-else {
-<div class="metric-grid"><article class="panel"><span>Aktive annonser</span><strong>@Overview.ActiveListings</strong></article><article class="panel"><span>Solgte varer</span><strong>@Overview.SoldListings</strong></article><article class="panel"><span>Gjennomsnittlig salgspris</span><strong>@(Overview.AverageSoldPrice is decimal price ? price.ToString("N0") + " kr" : "For lite grunnlag")</strong></article></div>
-<label class="filter-label">Kategori <select @bind="selected"><option value="0">Alle kategorier</option>@foreach (var category in Overview.Categories) { <option value="@category.CategoryId">@category.CategoryName</option> }</select></label>
-<div class="panel"><h2>Salg per kategori</h2>@foreach (var c in Overview.Categories.Where(c => selected == 0 || c.CategoryId == selected)) { <div class="stat-row"><span>@c.CategoryName</span><meter min="0" max="@Math.Max(1, Overview.Categories.Max(x => x.SoldListings))" value="@c.SoldListings">@c.SoldListings</meter><strong>@c.SoldListings solgt</strong></div> }<p class="muted">Tallene gjelder registrerte annonser og salg i hele datagrunnlaget.</p></div>
-<AuthorizeView><Authorized><p>Du kan også følge dine egne annonser på <a href="/min-side">Min side</a>.</p></Authorized><NotAuthorized><p><a href="/logg-inn?returnUrl=/markedsinnsikt" data-enhance-nav="false">Logg inn</a> for å bruke Min side.</p></NotAuthorized></AuthorizeView>
+
+<div class="insight-heading">
+    <div>
+        <p class="eyebrow">Markedsinnsikt</p>
+        <h1>Et blikk på bruktmarkedet.</h1>
+        <p class="muted">Se hva som blir solgt, og få et bedre grunnlag for å velge pris.</p>
+    </div>
+    <button type="button" class="secondary" disabled="@isLoading" @onclick="LoadAsync">
+        @(isLoading ? "Oppdaterer …" : "Oppdater tall")
+    </button>
+</div>
+
+@if (LoadError is not null)
+{
+    <section class="panel" role="alert">
+        <h2>Tallene kunne ikke hentes</h2>
+        <p>@LoadError</p>
+        <button type="button" class="primary" disabled="@isLoading" @onclick="LoadAsync">Prøv igjen</button>
+    </section>
 }
+else if (Overview is null)
+{
+    <p role="status">Laster markedsoversikten …</p>
+}
+else if (Overview.Categories.Count == 0)
+{
+    <section class="panel">
+        <h2>Ingen kategorier ennå</h2>
+        <p>Statistikken vises når markedsplassen har kategorier og annonser.</p>
+        <a href="/">Til markedsplassen</a>
+    </section>
+}
+else
+{
+    <section class="insight-filter" aria-label="Velg statistikk">
+        <label for="insight-category">Kategori</label>
+        <select id="insight-category" @bind="selectedCategoryId">
+            <option value="0">Hele markedsplassen</option>
+            @foreach (var category in Overview.Categories.OrderBy(x => x.CategoryName))
+            {
+                <option value="@category.CategoryId">@category.CategoryName</option>
+            }
+        </select>
+        <p class="field-help">Tallene gjelder alle registrerte annonser og salg, uten tidsavgrensning.</p>
+    </section>
+
+    <section aria-labelledby="statistics-heading" aria-live="polite" aria-atomic="true">
+        <h2 id="statistics-heading">@(SelectedCategory?.CategoryName ?? "Hele markedsplassen")</h2>
+        <div class="insight-metrics">
+            <article class="panel insight-metric">
+                <h3>Aktive annonser</h3>
+                <strong>@MarketPresentation.Count(ActiveCount)</strong>
+                <p>Varer som fortsatt er til salgs.</p>
+            </article>
+            <article class="panel insight-metric">
+                <h3>Solgte varer</h3>
+                <strong>@MarketPresentation.Count(SoldCount)</strong>
+                <p>Registrerte salg på markedsplassen.</p>
+            </article>
+            <article class="panel insight-metric">
+                <h3>@(SelectedCategory is null ? "Gjennomsnittlig salgspris" : "Median salgspris")</h3>
+                <strong>@MarketPresentation.Money(SelectedCategory is null ? Overview.AverageSoldPrice : SelectedCategory.MedianSoldPrice)</strong>
+                <p>@(SelectedCategory is null ? "Samlet salgspris delt på antall salg med gyldig pris." : "Den midterste prisen når salgsprisene sorteres. Ved partall brukes snittet av de to midterste.")</p>
+            </article>
+            <article class="panel insight-metric">
+                <h3>Gjennomsnittlig salgstid</h3>
+                <strong>@MarketPresentation.Days(SelectedCategory is null ? Overview.AverageDaysToSell : SelectedCategory.AverageDaysToSell)</strong>
+                <p>Tiden fra en annonse ble opprettet til varen ble solgt.</p>
+            </article>
+        </div>
+
+        @if (SoldCount == 0)
+        {
+            <p class="insight-note">Ingen registrerte salg ennå. Pris og salgstid vises når det finnes salg med gyldige opplysninger.</p>
+        }
+        else if (SoldCount < 5)
+        {
+            <p class="insight-note">Kun @SoldCount registrerte salg. Datagrunnlaget er lite, så enkeltvarer kan påvirke tallene mye.</p>
+        }
+        else
+        {
+            <p class="field-help">@MarketPresentation.Count(SoldCount) registrerte salg. Pris og salgstid beregnes fra salg med gyldige opplysninger.</p>
+        }
+    </section>
+
+    <figure class="panel insight-comparison">
+        <figcaption>
+            <h2>Aktive og solgte varer per kategori</h2>
+            <p class="muted">Sammenlign antallet varer. Trykk på et kategorinavn for å se nøkkeltallene over.</p>
+        </figcaption>
+        <div class="chart-legend" aria-hidden="true">
+            <span><i class="legend-active"></i>Aktive</span>
+            <span><i class="legend-sold"></i>Solgte</span>
+        </div>
+        <ol class="market-chart">
+            @foreach (var category in Overview.Categories.OrderBy(x => x.CategoryName))
+            {
+                <li class="@(category.CategoryId == selectedCategoryId ? "selected-category" : "")">
+                    <button type="button" class="chart-category" @onclick="() => SelectCategory(category.CategoryId)"
+                            aria-pressed="@(category.CategoryId == selectedCategoryId ? "true" : "false")">
+                        @category.CategoryName
+                    </button>
+                    <div class="chart-bars">
+                        <div class="chart-series">
+                            <span class="chart-series-label">Aktive</span>
+                            <span class="chart-track" aria-hidden="true">
+                                <span class="chart-fill active-fill" style="width: @MarketPresentation.BarWidth(category.ActiveListings, ChartMaximum)"></span>
+                            </span>
+                            <span class="chart-count">@MarketPresentation.Count(category.ActiveListings)</span>
+                        </div>
+                        <div class="chart-series">
+                            <span class="chart-series-label">Solgte</span>
+                            <span class="chart-track" aria-hidden="true">
+                                <span class="chart-fill sold-fill" style="width: @MarketPresentation.BarWidth(category.SoldListings, ChartMaximum)"></span>
+                            </span>
+                            <span class="chart-count">@MarketPresentation.Count(category.SoldListings)</span>
+                        </div>
+                    </div>
+                </li>
+            }
+        </ol>
+        <p class="field-help">Alle stolpene bruker samme skala. Grafen viser alle kategorier; valgt kategori er uthevet.</p>
+    </figure>
+
+    <details class="panel insight-details" @key="selectedCategoryId">
+        <summary>Flere detaljer – @(SelectedCategory?.CategoryName ?? "hele markedsplassen")</summary>
+        <dl class="insight-detail-list">
+            @if (SelectedCategory is { } selectedStats)
+            {
+                <div><dt>Gjennomsnittlig salgspris</dt><dd>@MarketPresentation.Money(selectedStats.AverageSoldPrice)</dd></div>
+                <div><dt>Gjennomsnittlig prisavslag</dt><dd>@MarketPresentation.Percentage(selectedStats.AverageDiscountPercentage)</dd></div>
+                <div><dt>Andel solgt</dt><dd>@MarketPresentation.Percentage(selectedStats.SaleRatio * 100m)</dd></div>
+                <div><dt>Alle registrerte annonser</dt><dd>@MarketPresentation.Count(selectedStats.TotalListings)</dd></div>
+                <div><dt>Fjernede annonser</dt><dd>@MarketPresentation.Count(selectedStats.RemovedListings)</dd></div>
+            }
+            else
+            {
+                <div><dt>Samlet salgsverdi</dt><dd>@MarketPresentation.Money(Overview.TotalSalesValue)</dd></div>
+                <div><dt>Andel solgt</dt><dd>@MarketPresentation.Percentage(Overview.SaleRatio * 100m)</dd></div>
+                <div><dt>Alle registrerte annonser</dt><dd>@MarketPresentation.Count(Overview.TotalListings)</dd></div>
+                <div><dt>Fjernede annonser</dt><dd>@MarketPresentation.Count(Overview.RemovedListings)</dd></div>
+            }
+        </dl>
+        <p class="field-help">Andel solgt er solgte annonser delt på alle registrerte annonser, inkludert fjernede.</p>
+        @if (SelectedCategory is not null)
+        {
+            <p class="field-help">Prisavslag sammenligner salgsprisen med første registrerte annonsepris. Et negativt tall betyr salg over den første annonseprisen.</p>
+        }
+    </details>
+
+    <section class="insight-footer">
+        <p>Tallene beskriver registrerte salg. De er ikke justert for merke, modell eller tilstand og er ingen garanti for hva din vare kan selges for.</p>
+        <a class="secondary link-button" href="@ListingsUrl">@(SelectedCategory is null ? "Se annonser" : "Se annonser i kategorien") →</a>
+    </section>
+}
+
 @code {
     [PersistentState] public MarketOverviewDto? Overview { get; set; }
-    private int selected;
-    private string? error;
-    protected override async Task OnInitializedAsync() { if (Overview is null) await LoadAsync(); }
+    [PersistentState] public bool LoadAttempted { get; set; }
+    [PersistentState] public string? LoadError { get; set; }
+
+    private int selectedCategoryId;
+    private bool isLoading;
+
+    private CategoryStatsDto? SelectedCategory => Overview?.Categories
+        .FirstOrDefault(category => category.CategoryId == selectedCategoryId);
+
+    private int ActiveCount => SelectedCategory?.ActiveListings ?? Overview?.ActiveListings ?? 0;
+    private int SoldCount => SelectedCategory?.SoldListings ?? Overview?.SoldListings ?? 0;
+
+    private int ChartMaximum => Math.Max(1, Overview?.Categories
+        .SelectMany(category => new[] { category.ActiveListings, category.SoldListings })
+        .DefaultIfEmpty(0).Max() ?? 0);
+
+    private string ListingsUrl => SelectedCategory is null ? "/" : $"/?category={selectedCategoryId}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Overview is null && !LoadAttempted)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private void SelectCategory(int categoryId)
+    {
+        selectedCategoryId = categoryId;
+    }
+
     private async Task LoadAsync()
     {
-        error = null;
-        try { Overview = await MarketClient.GetOverviewAsync(); }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
-        { error = "Markedsoversikten kunne ikke hentes. Prøv igjen senere."; }
+        if (isLoading)
+        {
+            return;
+        }
+
+        isLoading = true;
+        LoadError = null;
+
+        try
+        {
+            Overview = await MarketClient.GetOverviewAsync();
+            if (!Overview.Categories.Any(category => category.CategoryId == selectedCategoryId))
+            {
+                selectedCategoryId = 0;
+            }
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or InvalidOperationException or JsonException)
+        {
+            LoadError = "Vi får ikke hentet markedsstatistikken akkurat nå. Kontroller at tjenesten kjører, og prøv igjen.";
+        }
+        finally
+        {
+            LoadAttempted = true;
+            isLoading = false;
+        }
     }
 }

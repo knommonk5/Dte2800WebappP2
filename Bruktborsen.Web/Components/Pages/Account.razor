@@ -10,7 +10,7 @@
 @if (error is not null) { <p class="form-error" role="alert">@error</p><a href="/logg-inn?returnUrl=/min-side" data-enhance-nav="false">Logg inn på nytt</a> }
 else if (Profile is null) { <p>Laster oversikten …</p> }
 else {
-<section class="panel"><h2>Hei, @Profile.FullName</h2><p>@Profile.Email</p><p><a href="/mine-bud">Mine bud</a> · <a href="/mine-bud?vis=mottatte">Mottatte bud</a> · <a href="/favoritter">Favoritter</a></p><button class="secondary" @onclick="ReloadAsync" disabled="@busy">@(busy ? "Oppdaterer …" : "Oppdater oversikten")</button></section>
+<section class="panel"><h2>Hei, @Profile.FullName</h2><p>@Profile.Email</p><p><a href="/mine-bud">Mine bud</a> · <a href="/mine-bud?vis=mottatte">Mottatte bud</a> · <a href="/favoritter">Favoritter</a></p></section>
 <div class="own-heading"><h2 id="mine-annonser">Mine annonser</h2><a class="primary link-button" href="/annonser/ny">+ Ny annonse</a></div>
 @if (notice is not null) { <p class="form-success" role="status">@notice</p> }
 @if (pendingDelete is not null) {
@@ -61,7 +61,6 @@ else { <p>Du har ingen annonser ennå.</p> }
         catch (ApiException ex) { deleteError = ex.Message; }
         finally { deleting = false; }
     }
-    private bool busy;
     protected override async Task OnInitializedAsync() { if (Profile is null || Listings is null) await LoadAsync(); }
     private async Task LoadAsync()
     {
@@ -69,6 +68,5 @@ else { <p>Du har ingen annonser ennå.</p> }
         try { var user = (await Authentication.GetAuthenticationStateAsync()).User; Profile = await Api.GetAsync<UserDto>("api/auth/me", user); Listings = await Api.GetAsync<List<ListingDto>>("api/listings/my", user); }
         catch (ApiException ex) { error = ex.Message; }
     }
-    private async Task ReloadAsync() { busy = true; try { await LoadAsync(); } finally { busy = false; } }
     private static string Status(ListingStatus status) => status switch { ListingStatus.Active => "Aktiv", ListingStatus.Sold => "Solgt", _ => "Fjernet" };
 }
